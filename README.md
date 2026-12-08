@@ -1,0 +1,1 @@
+V0.2 changing the colors and actually adding more clues since the first run was just a test run, and we got a confirmed working on both android and iPhone NFC. also i want to maybe redo the anto skip measure.
