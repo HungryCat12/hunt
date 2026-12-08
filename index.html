@@ -1,1 +1,142 @@
-https://script.google.com/macros/s/AKfycbzP-PDw14PhfrAlmfECDQrkxtQjqIEwC0n6JHFNkZS3UZWrtMAXvSEDG0zI6-fYcW4s/exec
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HHS NFC Hunt</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; display: flex; justify-content: center; }
+  .card { max-width: 440px; width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+  h1 { margin: 0 0 8px; font-size: 1.4rem; color: #fbbf24; }
+  .badge { display: inline-block; background: #334155; color: #38bdf8; font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; }
+  p { line-height: 1.55; color: #cbd5e1; }
+  .riddle { background: #0f172a; border-left: 4px solid #fbbf24; padding: 14px; border-radius: 8px; font-style: italic; color: #f8fafc; margin: 16px 0; }
+  input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin: 10px 0; }
+  button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #fbbf24; color: #0f172a; font-weight: 800; font-size: 1rem; cursor: pointer; }
+  .warn { color: #f87171; font-weight: 600; }
+  .ok { color: #4ade80; font-weight: 600; }
+  .small { font-size: 0.82rem; color: #94a3b8; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="card" id="app">Loading...</div>
+
+<script>
+// 1. PASTE YOUR GOOGLE APPS SCRIPT URL BELOW:
+const TRACKER_URL = "PASTE_YOUR_GOOGLE_SCRIPT_URL_HERE";
+
+// 2. EDIT YOUR 5 CLUES HERE ANYTIME:
+const CLUES = {
+  1: {
+    title: "Clue #1: The Hunt Begins",
+    text: "Welcome! Every hidden tag looks like a small square with a ))) symbol. Solve the riddle to find each spot, then tap your phone to the tag.",
+    riddle: "A map-like sign, where the sawblades shine, this is where the next clue lies."
+  },
+  2: {
+    title: "Clue #2: Nice Find!",
+    text: "You found the woodshop clue. Ready for the next one?",
+    riddle: "EDIT THIS: Write your riddle leading to Clue #3 here."
+  },
+  3: {
+    title: "Clue #3: Halfway There",
+    text: "Keep moving before the bell rings!",
+    riddle: "EDIT THIS: Write your riddle leading to Clue #4 here."
+  },
+  4: {
+    title: "Clue #4: Almost Finished",
+    text: "One more tag left to win.",
+    riddle: "EDIT THIS: Write your riddle leading to the Final Tag (#5) here."
+  },
+  5: {
+    title: "🏆 YOU FINISHED THE HUNT!",
+    text: "Congrats! Your completion time has been logged to the live leaderboard.",
+    riddle: "Screenshot this screen with your nickname and time as proof!"
+  }
+};
+
+const params = new URLSearchParams(window.location.search);
+const clueNum = parseInt(params.get("c")) || 1;
+const app = document.getElementById("app");
+
+let player = JSON.parse(localStorage.getItem("nfc_hunt_player") || "null");
+
+function logProgress(name, clue, status) {
+  if (!TRACKER_URL.startsWith("http")) return;
+  fetch(TRACKER_URL, {
+    method: "POST",
+    mode: "no-cors",
+    body: JSON.stringify({ name, clue, status })
+  }).catch(() => {});
+}
+
+function render() {
+  // Step A: Ask for Nickname if new player on Clue 1
+  if (!player && clueNum === 1) {
+    app.innerHTML = `
+      <span class="badge">HHS SCAVENGER HUNT</span>
+      <h1>Enter a Nickname to Start</h1>
+      <p>Pick a nickname or handle so your progress shows up on the leaderboard.</p>
+      <input id="nick" maxlength="20" placeholder="e.g. SpeedyEagle" />
+      <button onclick="startGame()">Start Hunt →</button>
+    `;
+    return;
+  }
+
+  // Step B: Block someone who scans Clue 2-5 without starting at Clue 1
+  if (!player && clueNum > 1) {
+    app.innerHTML = `
+      <span class="badge">LOCKED CLUE</span>
+      <h1 class="warn">Hold Up!</h1>
+      <p>You found <b>Clue #${clueNum}</b>, but you haven't scanned <b>Clue #1</b> yet!</p>
+      <p>Find the starting tag to register your nickname and begin the hunt.</p>
+    `;
+    return;
+  }
+
+  // Step C: Anti-Skip Check (must unlock clues in order)
+  if (clueNum > player.unlocked + 1) {
+    app.innerHTML = `
+      <span class="badge">LOCKED CLUE</span>
+      <h1 class="warn">Nice Try, ${player.name}!</h1>
+      <p>You scanned <b>Clue #${clueNum}</b>, but you're still on <b>Clue #${player.unlocked}</b>.</p>
+      <p>Go back and find Clue #${player.unlocked + 1} first!</p>
+    `;
+    return;
+  }
+
+  // Step D: Unlock & Log New Clue!
+  if (clueNum === player.unlocked + 1) {
+    player.unlocked = clueNum;
+    if (clueNum === 5 && !player.finishedAt) {
+      player.finishedAt = Date.now();
+    }
+    localStorage.setItem("nfc_hunt_player", JSON.stringify(player));
+    const status = clueNum === 5 ? `FINISHED (${Math.round((player.finishedAt - player.startedAt)/60000)} min)` : "Unlocked";
+    logProgress(player.name, `Clue #${clueNum}`, status);
+  }
+
+  const data = CLUES[clueNum] || CLUES[1];
+  const elapsed = Math.round(((player.finishedAt || Date.now()) - player.startedAt) / 60000);
+
+  app.innerHTML = `
+    <span class="badge">PLAYER: ${player.name} • CLUE ${clueNum}/5</span>
+    <h1>${data.title}</h1>
+    <p>${data.text}</p>
+    <div class="riddle">${data.riddle}</div>
+    <p class="small">Time elapsed: <b>${elapsed} min</b> • Progress saved on this device.</p>
+  `;
+}
+
+function startGame() {
+  const val = document.getElementById("nick").value.trim().replace(/[<>]/g, "");
+  if (!val) return alert("Enter a nickname first!");
+  player = { name: val, unlocked: 1, startedAt: Date.now(), finishedAt: null };
+  localStorage.setItem("nfc_hunt_player", JSON.stringify(player));
+  logProgress(player.name, "Clue #1", "Started");
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
